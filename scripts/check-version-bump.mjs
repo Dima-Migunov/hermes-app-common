@@ -5,7 +5,9 @@ const version = JSON.parse(readFileSync('package.json', 'utf8')).version
 
 let previousTag
 try {
-  previousTag = execFileSync('git', ['describe', '--tags', '--abbrev=0'], {
+  // The nearest tag on an ancestor commit: a tag on HEAD itself is the release
+  // being cut, not the baseline this commit must differ from.
+  previousTag = execFileSync('git', ['describe', '--tags', '--abbrev=0', 'HEAD^'], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
   }).trim()
