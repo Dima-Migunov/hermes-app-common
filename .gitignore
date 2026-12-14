@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# TypeScript caches
+*.tsbuildinfo
+.vite/
+
+# Test artifacts
+coverage/
+.vitest/
+
+# Logs
+logs/
+*.log
+
+# Environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# OS / editor cruft
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
