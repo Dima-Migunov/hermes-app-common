@@ -60,6 +60,10 @@ Add a pinned git dependency to the app, never a branch:
 React and React DOM are peer dependencies: the app's single React instance is
 the one the shared components use.
 
+npm 12 refuses git dependencies by default (`EALLOWGIT`). The apps install
+inside their container image, whose npm resolves them; a host install with npm
+12 needs that policy allowed first.
+
 Register the installed package with Tailwind so the utility classes the shared
 components use are generated. In `src/renderer/src/styles.css`, next to the
 Tailwind imports:
