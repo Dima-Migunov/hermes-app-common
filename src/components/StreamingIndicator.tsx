@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { SparklesIcon } from 'lucide-react'
+import { SparkleIcon } from 'lucide-react'
 import { useMediaQuery } from '../useMediaQuery.js'
 
 const PHRASES = [
@@ -31,7 +31,7 @@ export function StreamingIndicator() {
 
   return (
     <span className="streaming-indicator">
-      <SparklesIcon className="streaming-indicator-star" aria-hidden="true" />
+      <SparkleIcon className="streaming-indicator-star" aria-hidden="true" />
       <span className="streaming-indicator-text" aria-hidden="true">
         {PHRASES[index]}
       </span>
