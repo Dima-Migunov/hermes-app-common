@@ -21,9 +21,24 @@ function matches(candidate: Normalized, needle: Normalized): boolean {
   )
 }
 
+function modelMatches(
+  model: string,
+  modes: string[] | undefined,
+  needle: Normalized,
+): boolean {
+  if (matches(normalize(model), needle)) return true
+  if (modes !== undefined) {
+    for (const mode of modes) {
+      if (matches(normalize(mode), needle)) return true
+    }
+  }
+  return false
+}
+
 /**
  * Case-insensitive, punctuation-insensitive filtering by model id, provider
- * name, or provider slug. A provider-name match keeps every model in the group.
+ * name, provider slug, or a model's mode names. A provider-name match keeps
+ * every model in the group.
  */
 export function filterModelProviders(
   providers: ModelProvider[],
@@ -38,7 +53,9 @@ export function filterModelProviders(
       matches(normalize(provider.slug), needle)
     const models = providerMatches
       ? provider.models
-      : provider.models.filter((model) => matches(normalize(model), needle))
+      : provider.models.filter((model) =>
+          modelMatches(model, provider.modes?.[model], needle),
+        )
     if (models.length > 0) {
       filtered.push(models === provider.models ? provider : { ...provider, models })
     }

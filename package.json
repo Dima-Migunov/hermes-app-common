@@ -1,6 +1,6 @@
 {
   "name": "hermes-app-common",
-  "version": "0.0.3",
+  "version": "0.1.0",
   "description": "Transport-neutral renderer library shared by the Hermes Agent desktop clients",
   "type": "module",
   "license": "MIT",

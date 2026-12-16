@@ -40,6 +40,8 @@ export interface ModelProvider {
   slug: string
   name: string
   models: string[]
+  /** Mode names per model id, present only when the gateway provides modes. */
+  modes?: Record<string, string[]>
   totalModels: number
   isCurrent: boolean
 }
@@ -49,6 +51,8 @@ export interface ModelCatalog {
   providers: ModelProvider[]
   currentModel: string
   currentProvider: string
+  /** The session's current mode, present only when the gateway provides one. */
+  currentMode?: string
 }
 
 /** Generative-UI tool modes a `tool` frame may advertise. */

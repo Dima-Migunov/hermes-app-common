@@ -4,6 +4,7 @@ import type { ResponseMetadata } from '../protocol.js'
 export interface ComposerModelControl {
   model: string
   provider: string
+  mode?: string
   disabled: boolean
   onOpen: () => void
 }
@@ -32,6 +33,7 @@ export const ComposerMetadata = memo(function ComposerMetadata({
   const fallbackModel = metadata?.model
   const hasModel = modelControl !== undefined || fallbackModel !== undefined
   if (!hasModel && parts.length === 0) return null
+  const mode = modelControl?.mode?.trim() ?? ''
 
   return (
     <span className="composer-metadata">
@@ -43,18 +45,24 @@ export const ComposerMetadata = memo(function ComposerMetadata({
           disabled={modelControl.disabled}
           aria-label={
             modelControl.provider
-              ? `Select model, current ${modelControl.model || 'none'} from ${modelControl.provider}`
+              ? `Select model, current ${modelControl.model || 'none'}${mode ? ` (${mode})` : ''} from ${modelControl.provider}`
               : 'Select model'
           }
           title={
             modelControl.provider
-              ? `${modelControl.model || 'Select model'} · ${modelControl.provider}`
+              ? `${modelControl.model || 'Select model'}${mode ? ` · ${mode}` : ''} · ${modelControl.provider}`
               : 'Select model'
           }
         >
           <span className="composer-model-name">
             {modelControl.model || 'Select model'}
           </span>
+          {mode ? (
+            <>
+              {' '}
+              <span className="composer-model-mode">{mode}</span>
+            </>
+          ) : null}
           {' '}
           {modelControl.provider ? (
             <span className="composer-model-provider">{modelControl.provider}</span>

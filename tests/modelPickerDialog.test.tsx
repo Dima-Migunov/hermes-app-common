@@ -303,4 +303,83 @@ describe('ModelPicker', () => {
       'claude-opus',
     ])
   })
+
+  const modeCatalog: ModelCatalog = {
+    providers: [
+      {
+        slug: 'openai',
+        name: 'OpenAI',
+        models: ['gpt-5.1', 'gpt-5.1-mini'],
+        totalModels: 2,
+        isCurrent: true,
+        modes: { 'gpt-5.1': ['instant', 'thinking'], 'gpt-5.1-mini': ['instant'] },
+      },
+      {
+        slug: 'anthropic',
+        name: 'Anthropic',
+        models: ['claude-sonnet'],
+        totalModels: 1,
+        isCurrent: false,
+      },
+    ],
+    currentModel: 'gpt-5.1',
+    currentProvider: 'openai',
+    currentMode: 'thinking',
+  }
+
+  it('renders mode sub-rows under models with several modes', async () => {
+    await mount({ catalog: modeCatalog })
+
+    expect(items().map((item) => item.textContent)).toEqual([
+      'gpt-5.1',
+      'instant',
+      'thinking',
+      'gpt-5.1-mini',
+      'claude-sonnet',
+    ])
+  })
+
+  it('marks the current mode sub-row instead of the model row', async () => {
+    await mount({ catalog: modeCatalog })
+
+    expect(
+      document.body.querySelector<HTMLElement>('[cmdk-item][data-checked="true"]')
+        ?.textContent,
+    ).toBe('thinking')
+  })
+
+  it('selects a mode sub-row and reports the mode', async () => {
+    const { onSelect } = await mount({ catalog: modeCatalog })
+
+    await act(async () => {
+      items()[1]?.click()
+      await Promise.resolve()
+    })
+    await flush()
+
+    expect(onSelect).toHaveBeenCalledWith('gpt-5.1', 'openai', 'instant')
+  })
+
+  it('selects a multi-mode model row without reporting a mode', async () => {
+    const { onSelect } = await mount({ catalog: modeCatalog })
+
+    await act(async () => {
+      items()[0]?.click()
+      await Promise.resolve()
+    })
+    await flush()
+
+    expect(onSelect).toHaveBeenCalledWith('gpt-5.1', 'openai')
+  })
+
+  it('matches a mode name in the search field', async () => {
+    await mount({ catalog: modeCatalog })
+
+    await type('thinking')
+    expect(items().map((item) => item.textContent)).toEqual([
+      'gpt-5.1',
+      'instant',
+      'thinking',
+    ])
+  })
 })

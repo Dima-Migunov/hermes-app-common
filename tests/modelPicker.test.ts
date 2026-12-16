@@ -54,4 +54,48 @@ describe('filterModelProviders', () => {
   it('returns nothing when no model or provider matches', () => {
     expect(filterModelProviders(providers, 'zzz')).toEqual([])
   })
+
+  const withModes: ModelProvider[] = [
+    {
+      slug: 'openai',
+      name: 'OpenAI',
+      models: ['gpt-5.1', 'gpt-5.1-mini'],
+      totalModels: 2,
+      isCurrent: true,
+      modes: { 'gpt-5.1': ['instant', 'thinking'] },
+    },
+    {
+      slug: 'anthropic',
+      name: 'Anthropic',
+      models: ['claude-sonnet'],
+      totalModels: 1,
+      isCurrent: false,
+    },
+  ]
+
+  it('matches a mode name and keeps the model that carries it', () => {
+    const result = filterModelProviders(withModes, 'thinking')
+    expect(result.flatMap((provider) => provider.models)).toEqual(['gpt-5.1'])
+  })
+
+  it('matches mode names ignoring case', () => {
+    const result = filterModelProviders(withModes, 'INSTANT')
+    expect(result.flatMap((provider) => provider.models)).toEqual(['gpt-5.1'])
+  })
+
+  it('returns nothing when no model, provider, or mode matches', () => {
+    expect(filterModelProviders(withModes, 'zzz')).toEqual([])
+  })
+
+  it('keeps modeless providers filtering exactly as before', () => {
+    expect(filterModelProviders(providers, 'sonnet')).toEqual([
+      {
+        slug: 'anthropic',
+        name: 'Anthropic',
+        models: ['claude-sonnet'],
+        totalModels: 2,
+        isCurrent: false,
+      },
+    ])
+  })
 })

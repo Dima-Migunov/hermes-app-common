@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { XIcon } from 'lucide-react'
 import type { ModelCatalog } from '../protocol.js'
 import { filterModelProviders } from '../modelPicker.js'
@@ -19,7 +19,7 @@ interface ModelPickerProps {
   error: string | null
   selecting: boolean
   onClose: () => void
-  onSelect: (model: string, provider: string) => void
+  onSelect: (model: string, provider: string, mode?: string) => void
 }
 
 export function ModelPicker({
@@ -53,6 +53,7 @@ export function ModelPicker({
   const providers = filterModelProviders(available, query)
   const currentProvider = catalog?.currentProvider ?? ''
   const currentModel = catalog?.currentModel ?? ''
+  const currentMode = catalog?.currentMode
 
   return (
     <CommandDialog
@@ -120,19 +121,43 @@ export function ModelPicker({
           {providers.map((provider) => (
             <CommandGroup key={provider.slug} heading={provider.name || provider.slug}>
               {provider.models.map((model) => {
+                const modes = provider.modes?.[model]
+                const multiMode = modes !== undefined && modes.length > 1
                 const current =
                   model === currentModel &&
                   (currentProvider.length === 0 || provider.slug === currentProvider)
+                // With modes and a known current mode, the mark sits on the
+                // matching sub-row so exactly one row stays marked.
+                const markOnSubRow =
+                  current &&
+                  multiMode &&
+                  currentMode !== undefined &&
+                  modes.includes(currentMode)
                 return (
-                  <CommandItem
-                    key={`${provider.slug}:${model}`}
-                    value={`${provider.slug} ${provider.name} ${model}`}
-                    data-checked={current}
-                    disabled={selecting}
-                    onSelect={() => onSelect(model, provider.slug)}
-                  >
-                    <span className="model-picker-model">{model}</span>
-                  </CommandItem>
+                  <Fragment key={`${provider.slug}:${model}`}>
+                    <CommandItem
+                      value={`${provider.slug} ${provider.name} ${model}`}
+                      data-checked={current && !markOnSubRow}
+                      disabled={selecting}
+                      onSelect={() => onSelect(model, provider.slug)}
+                    >
+                      <span className="model-picker-model">{model}</span>
+                    </CommandItem>
+                    {multiMode
+                      ? modes.map((mode) => (
+                          <CommandItem
+                            key={`${provider.slug}:${model}:${mode}`}
+                            value={`${provider.slug} ${provider.name} ${model} ${mode}`}
+                            className="model-picker-mode"
+                            data-checked={current && mode === currentMode}
+                            disabled={selecting}
+                            onSelect={() => onSelect(model, provider.slug, mode)}
+                          >
+                            <span className="model-picker-mode-name">{mode}</span>
+                          </CommandItem>
+                        ))
+                      : null}
+                  </Fragment>
                 )
               })}
             </CommandGroup>

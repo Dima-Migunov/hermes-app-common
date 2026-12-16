@@ -116,6 +116,42 @@ describe('ComposerMetadata', () => {
     expect(html).toContain('disabled')
   })
 
+  it('shows a provided mode next to the model name and names it in the label', () => {
+    const html = renderToStaticMarkup(
+      <ComposerMetadata
+        modelControl={{
+          model: 'gpt-5.1',
+          provider: 'openai',
+          mode: 'thinking',
+          disabled: false,
+          onOpen: () => undefined,
+        }}
+      />,
+    )
+
+    expect(textContent(html)).toBe('gpt-5.1 thinking openai')
+    expect(html).toContain('composer-model-mode')
+    expect(decodeHtml(html)).toContain(
+      'Select model, current gpt-5.1 (thinking) from openai',
+    )
+  })
+
+  it('renders the selector without a mode exactly as before', () => {
+    const html = renderToStaticMarkup(
+      <ComposerMetadata
+        modelControl={{
+          model: 'hy4-flash',
+          provider: 'opencode-go',
+          disabled: false,
+          onOpen: () => undefined,
+        }}
+      />,
+    )
+
+    expect(textContent(html)).toBe('hy4-flash opencode-go')
+    expect(html).not.toContain('composer-model-mode')
+  })
+
   it('derives throughput from output tokens and turn latency', () => {
     expect(
       textContent(
