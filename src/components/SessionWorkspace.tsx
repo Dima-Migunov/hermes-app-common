@@ -32,6 +32,7 @@ import {
   toThreadMessages,
 } from '../threadMessages.js'
 import { isCancelKey } from '../composer.js'
+import { currentModelModes } from '../modelPicker.js'
 
 interface SessionWorkspaceProps {
   sessionId: string
@@ -50,7 +51,14 @@ interface SessionWorkspaceProps {
   onCopy: (text: string) => Promise<void>
   modelCatalog?: ModelCatalog
   modelUnsupported?: boolean
+  modelSwitching?: boolean
   onOpenModelPicker?: (sessionId: string) => void
+  onSelectModelMode?: (
+    sessionId: string,
+    model: string,
+    provider: string,
+    mode: string,
+  ) => void
   /** Draft, its pending attachments and the queue preserved on release. */
   preservedDraft?: string
   preservedAttachments?: PendingAttachment[]
@@ -117,7 +125,9 @@ export const SessionWorkspace = memo(function SessionWorkspace({
   onCopy,
   modelCatalog,
   modelUnsupported,
+  modelSwitching,
   onOpenModelPicker,
+  onSelectModelMode,
   preservedDraft,
   preservedAttachments,
   preservedQueue,
@@ -228,6 +238,19 @@ export const SessionWorkspace = memo(function SessionWorkspace({
   }, [])
 
   const latestMetadata = useMemo(() => latestResponseMetadata(messages), [messages])
+  const modelModes = useMemo(() => currentModelModes(modelCatalog), [modelCatalog])
+  const selectModelMode = useCallback(
+    (mode: string): void => {
+      if (!modelCatalog || !onSelectModelMode) return
+      onSelectModelMode(
+        sessionId,
+        modelCatalog.currentModel,
+        modelCatalog.currentProvider,
+        mode,
+      )
+    },
+    [modelCatalog, onSelectModelMode, sessionId],
+  )
 
   const failedMessage = useMemo(
     () => [...messages].reverse().find((message) => message.status === 'failed'),
@@ -395,6 +418,9 @@ export const SessionWorkspace = memo(function SessionWorkspace({
           model={modelCatalog?.currentModel}
           modelProvider={modelCatalog?.currentProvider}
           modelMode={modelCatalog?.currentMode}
+          modelModes={modelModes}
+          modelSwitching={modelSwitching}
+          onSelectModelMode={onSelectModelMode ? selectModelMode : undefined}
           modelSupported={!modelUnsupported}
           modelDisabled={generating || connection !== 'connected'}
           onOpenModelPicker={

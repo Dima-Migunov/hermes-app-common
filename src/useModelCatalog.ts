@@ -37,7 +37,8 @@ export function useModelCatalog<
   bookkeeping: SessionBookkeeping,
 ): ModelCatalogController {
   const pickerSeq = useRef(0)
-  const modelSwitchSeq = useRef(0)
+  const modelSwitchSeq = useRef<Record<string, number>>({})
+  const inFlightSwitches = useRef(new Set<string>())
 
   const refreshModelCatalog = useCallback(
     async (sessionId: string): Promise<void> => {
@@ -127,19 +128,30 @@ export function useModelCatalog<
   const selectModel = useCallback(
     async (sessionId: string, model: string, provider: string, mode?: string): Promise<void> => {
       const picker = stateRef.current.modelPicker
-      if (picker.sessionId !== sessionId || picker.selecting) return
+      const pickerForSession = picker.sessionId === sessionId
+      if (
+        inFlightSwitches.current.has(sessionId) ||
+        stateRef.current.modelSwitching[sessionId] ||
+        (picker.sessionId !== null && !pickerForSession) ||
+        (pickerForSession && picker.selecting)
+      ) {
+        return
+      }
+      inFlightSwitches.current.add(sessionId)
       // A picker close must not cancel a confirmed switch. Only a newer switch
-      // for the same gesture supersedes this one.
-      const sequence = ++modelSwitchSeq.current
-      dispatch({ type: 'model/selecting', selecting: true })
+      // for the same session supersedes this one.
+      const sequence = (modelSwitchSeq.current[sessionId] ?? 0) + 1
+      modelSwitchSeq.current[sessionId] = sequence
+      dispatch({ type: 'model/switching', sessionId, switching: true })
+      if (pickerForSession) dispatch({ type: 'model/selecting', selecting: true })
       try {
         const reply =
           mode === undefined
             ? await api.selectModel(sessionId, model, provider)
             : await api.selectModel(sessionId, model, provider, mode)
-        if (sequence !== modelSwitchSeq.current) return
+        if (sequence !== modelSwitchSeq.current[sessionId]) return
         const catalog = await api.modelsCatalog(sessionId)
-        if (sequence !== modelSwitchSeq.current) return
+        if (sequence !== modelSwitchSeq.current[sessionId]) return
         const providerMatches =
           provider.length === 0 ||
           catalog.currentProvider.length === 0 ||
@@ -156,7 +168,7 @@ export function useModelCatalog<
         }
         dispatch({ type: 'model/selected', sessionId, catalog })
       } catch (error) {
-        if (sequence !== modelSwitchSeq.current) return
+        if (sequence !== modelSwitchSeq.current[sessionId]) return
         const message = messageOf(error)
         dispatch({
           type: 'model/picker-error',
@@ -164,6 +176,11 @@ export function useModelCatalog<
           message,
         })
         dispatch({ type: 'notice/add', notice: { level: 'warning', message } })
+      } finally {
+        if (sequence === modelSwitchSeq.current[sessionId]) {
+          inFlightSwitches.current.delete(sessionId)
+          dispatch({ type: 'model/switching', sessionId, switching: false })
+        }
       }
     },
     [api, dispatch, stateRef],

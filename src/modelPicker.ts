@@ -1,4 +1,4 @@
-import type { ModelProvider } from './protocol.js'
+import type { ModelCatalog, ModelProvider } from './protocol.js'
 
 interface Normalized {
   spaced: string
@@ -33,6 +33,19 @@ function modelMatches(
     }
   }
   return false
+}
+
+/**
+ * The active model's reasoning modes in catalog order, or an empty list when
+ * the model offers no real choice (zero or one mode) or is not in the catalog.
+ */
+export function currentModelModes(catalog: ModelCatalog | undefined): string[] {
+  if (!catalog) return []
+  const provider = catalog.currentProvider
+    ? catalog.providers.find((row) => row.slug === catalog.currentProvider)
+    : catalog.providers.find((row) => row.models.includes(catalog.currentModel))
+  const modes = provider?.modes?.[catalog.currentModel] ?? []
+  return modes.length > 1 ? [...modes] : []
 }
 
 /**

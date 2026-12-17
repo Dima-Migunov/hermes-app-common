@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type {
   DownloadState,
+  ModelCatalog,
   ResponseMetadata,
   SessionSnapshot,
   SessionSummary,
@@ -1042,6 +1043,104 @@ describe('chatReducer session previews', () => {
 
     expect(state.sessionPreviews).toEqual({})
     expect('session-b' in state.sessionPreviews).toBe(false)
+  })
+})
+
+describe('chatReducer model switching', () => {
+  const switched: ModelCatalog = {
+    providers: [
+      {
+        slug: 'openai',
+        name: 'OpenAI',
+        models: ['gpt-5.1'],
+        modes: { 'gpt-5.1': ['instant', 'thinking'] },
+        totalModels: 1,
+        isCurrent: true,
+      },
+    ],
+    currentModel: 'gpt-5.1',
+    currentProvider: 'openai',
+    currentMode: 'thinking',
+  }
+
+  it('tracks per-session model switching and clears it on settlement', () => {
+    let state = initialState()
+    expect(state.modelSwitching).toEqual({})
+
+    state = chatReducer(state, {
+      type: 'model/switching',
+      sessionId: 'session-a',
+      switching: true,
+    })
+    state = chatReducer(state, {
+      type: 'model/switching',
+      sessionId: 'session-b',
+      switching: true,
+    })
+    expect(state.modelSwitching).toEqual({ 'session-a': true, 'session-b': true })
+
+    state = chatReducer(state, {
+      type: 'model/switching',
+      sessionId: 'session-a',
+      switching: false,
+    })
+    expect(state.modelSwitching).toEqual({ 'session-b': true })
+
+    state = chatReducer(state, {
+      type: 'model/selected',
+      sessionId: 'session-b',
+      catalog: switched,
+    })
+    expect(state.modelCatalogs['session-b']).toEqual(switched)
+    expect(state.modelSwitching['session-b']).toBeUndefined()
+  })
+
+  it('closes only the picker belonging to the selected session', () => {
+    let state = chatReducer(initialState(), {
+      type: 'model/picker-open',
+      sessionId: 'session-b',
+    })
+    state = chatReducer(state, {
+      type: 'model/selected',
+      sessionId: 'session-a',
+      catalog: switched,
+    })
+
+    expect(state.modelCatalogs['session-a']).toEqual(switched)
+    expect(state.modelPicker.sessionId).toBe('session-b')
+
+    state = chatReducer(state, {
+      type: 'model/selected',
+      sessionId: 'session-b',
+      catalog: switched,
+    })
+    expect(state.modelPicker.sessionId).toBeNull()
+  })
+
+  it('clears switching for a deleted session and keeps other sessions', () => {
+    let state = bootstrapped()
+    state = chatReducer(state, {
+      type: 'model/switching',
+      sessionId: 'session-a',
+      switching: true,
+    })
+    state = chatReducer(state, {
+      type: 'model/switching',
+      sessionId: 'session-b',
+      switching: true,
+    })
+
+    state = chatReducer(state, {
+      type: 'session/deleted',
+      result: {
+        sessions: [sessionB],
+        activeSession: { session: sessionB, messages: [] },
+        agentSessionDeleted: true,
+      },
+    })
+
+    expect(state.modelSwitching['session-a']).toBeUndefined()
+    expect(state.modelSwitching['session-b']).toBe(true)
   })
 })
 

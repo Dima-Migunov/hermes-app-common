@@ -127,6 +127,39 @@ describe('model picker', () => {
   })
 })
 
+describe('composer reasoning selector', () => {
+  it('styles the selector, inline menu, current option, and disabled state', () => {
+    const button = cssRule('.composer-reasoning-button')
+    expect(button).toMatch(/border:\s*0/)
+    expect(button).toMatch(/background:\s*transparent/)
+    expect(button).toMatch(/font:\s*inherit/)
+
+    expect(cssRule('.composer-reasoning-button:disabled')).toMatch(/opacity:\s*0\.55/)
+
+    const menu = cssRule('.composer-reasoning-menu')
+    expect(menu).toMatch(/position:\s*absolute/)
+    expect(menu).toMatch(/flex-direction:\s*column/)
+
+    expect(cssRule('.composer-reasoning-option--active')).toMatch(
+      /background:\s*var\(--accent-soft\)/,
+    )
+    expect(cssRule(".composer-reasoning-option[aria-checked='true']")).toMatch(
+      /color:\s*var\(--accent\)/,
+    )
+  })
+
+  it('keeps compact reasoning controls at 44 x 44 CSS px', () => {
+    const block = compactBlock()
+
+    expect(block).toMatch(
+      /\.app--compact \.composer-reasoning-button\s*\{[^}]*min-width:\s*44px;[^}]*min-height:\s*44px/,
+    )
+    expect(block).toMatch(
+      /\.app--compact \.composer-reasoning-option\s*\{[^}]*min-height:\s*44px/,
+    )
+  })
+})
+
 describe('compact session rows', () => {
   it('reserves enough room for two touch-sized row actions', () => {
     const block = compactBlock()

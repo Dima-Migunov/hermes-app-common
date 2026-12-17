@@ -48,6 +48,9 @@ export interface ComposerProps {
   model?: string | null
   modelProvider?: string | null
   modelMode?: string | null
+  modelModes?: string[]
+  modelSwitching?: boolean
+  onSelectModelMode?: (mode: string) => void
   modelSupported?: boolean
   modelDisabled?: boolean
   onOpenModelPicker?: () => void
@@ -77,6 +80,9 @@ export function Composer({
   model,
   modelProvider,
   modelMode,
+  modelModes,
+  modelSwitching,
+  onSelectModelMode,
   modelSupported,
   modelDisabled,
   onOpenModelPicker,
@@ -586,6 +592,9 @@ export function Composer({
                     model: model ?? '',
                     provider: modelProvider ?? '',
                     mode: modelMode ?? undefined,
+                    modes: modelModes,
+                    switching: modelSwitching,
+                    onSelectMode: onSelectModelMode,
                     disabled: disabled || Boolean(modelDisabled),
                     onOpen: onOpenModelPicker,
                   }

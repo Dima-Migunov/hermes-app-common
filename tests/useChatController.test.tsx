@@ -56,6 +56,22 @@ const catalogB: ModelCatalog = {
   currentProvider: 'anthropic',
 }
 
+const catalogWithModes: ModelCatalog = {
+  providers: [
+    {
+      slug: 'openai',
+      name: 'OpenAI',
+      models: ['gpt-5.1'],
+      modes: { 'gpt-5.1': ['instant', 'thinking'] },
+      totalModels: 1,
+      isCurrent: true,
+    },
+  ],
+  currentModel: 'gpt-5.1',
+  currentProvider: 'openai',
+  currentMode: 'instant',
+}
+
 interface Deferred<T> {
   promise: Promise<T>
   resolve(value: T): void
@@ -873,6 +889,193 @@ describe('useChatController model picker', () => {
 
     expect(controller.state.modelPicker.sessionId).toBeNull()
     expect(controller.state.modelCatalogs['session-a']).toEqual(catalogA)
+  })
+})
+
+describe('useChatController composer mode switching', () => {
+  it('switches a reasoning mode without an open picker', async () => {
+    api.modelsCatalog.mockResolvedValue(catalogWithModes)
+    await mount()
+    const switched: ModelCatalog = { ...catalogWithModes, currentMode: 'thinking' }
+    api.modelsCatalog.mockResolvedValue(switched)
+    const reply = deferred<string>()
+    api.selectModel.mockReturnValue(reply.promise)
+
+    let switching: Promise<void> = Promise.resolve()
+    await act(async () => {
+      switching = controller.selectModel('session-a', 'gpt-5.1', 'openai', 'thinking')
+      await Promise.resolve()
+    })
+    await flush()
+
+    expect(controller.state.modelSwitching['session-a']).toBe(true)
+    expect(controller.state.modelPicker.sessionId).toBeNull()
+    expect(api.selectModel).toHaveBeenCalledWith(
+      'session-a',
+      'gpt-5.1',
+      'openai',
+      'thinking',
+    )
+
+    await act(async () => {
+      reply.resolve('')
+      await switching
+    })
+    await flush()
+
+    expect(controller.state.modelCatalogs['session-a']).toEqual(switched)
+    expect(controller.state.modelSwitching['session-a']).toBeUndefined()
+    expect(controller.state.modelPicker.sessionId).toBeNull()
+    expect(controller.state.notices).toEqual([])
+    expect(controller.state.transcripts['session-a']).toEqual([])
+  })
+
+  it('keeps the previous catalog and warns when a composer mode switch rejects', async () => {
+    api.modelsCatalog.mockResolvedValue(catalogWithModes)
+    await mount()
+    api.selectModel.mockRejectedValue(new Error('mode rejected'))
+
+    await act(async () => {
+      await controller.selectModel('session-a', 'gpt-5.1', 'openai', 'thinking')
+    })
+    await flush()
+
+    expect(controller.state.modelCatalogs['session-a']).toEqual(catalogWithModes)
+    expect(controller.state.notices.some(
+      (notice) => notice.level === 'warning' && notice.message === 'mode rejected',
+    )).toBe(true)
+    expect(controller.state.modelPicker.sessionId).toBeNull()
+    expect(controller.state.modelPicker.error).toBeNull()
+    expect(controller.state.modelSwitching['session-a']).toBeUndefined()
+    expect(controller.state.transcripts['session-a']).toEqual([])
+  })
+
+  it('keeps the previous catalog and warns when the catalog reports a different mode', async () => {
+    api.modelsCatalog.mockResolvedValue(catalogWithModes)
+    await mount()
+    api.selectModel.mockResolvedValue('Mode not supported.')
+    api.modelsCatalog.mockResolvedValue({ ...catalogWithModes, currentMode: 'instant' })
+
+    await act(async () => {
+      await controller.selectModel('session-a', 'gpt-5.1', 'openai', 'thinking')
+    })
+    await flush()
+
+    expect(controller.state.modelCatalogs['session-a']).toEqual(catalogWithModes)
+    expect(controller.state.notices.some(
+      (notice) =>
+        notice.level === 'warning' && notice.message === 'Mode not supported.',
+    )).toBe(true)
+    expect(controller.state.modelSwitching['session-a']).toBeUndefined()
+    expect(controller.state.transcripts['session-a']).toEqual([])
+  })
+
+  it('ignores a second composer mode switch for the same session while one is in flight', async () => {
+    api.modelsCatalog.mockResolvedValue(catalogWithModes)
+    await mount()
+    const reply = deferred<string>()
+    api.selectModel.mockReturnValue(reply.promise)
+
+    let first: Promise<void> = Promise.resolve()
+    await act(async () => {
+      first = controller.selectModel('session-a', 'gpt-5.1', 'openai', 'thinking')
+      await controller.selectModel('session-a', 'gpt-5.1', 'openai', 'instant')
+      await Promise.resolve()
+    })
+    await flush()
+
+    expect(api.selectModel).toHaveBeenCalledTimes(1)
+    expect(controller.state.modelSwitching['session-a']).toBe(true)
+
+    const switched: ModelCatalog = { ...catalogWithModes, currentMode: 'thinking' }
+    api.modelsCatalog.mockResolvedValue(switched)
+    await act(async () => {
+      reply.resolve('')
+      await first
+    })
+    await flush()
+
+    expect(api.selectModel).toHaveBeenCalledTimes(1)
+    expect(controller.state.modelCatalogs['session-a']).toEqual(switched)
+    expect(controller.state.modelSwitching['session-a']).toBeUndefined()
+  })
+
+  it('keeps picker-open error and close behavior', async () => {
+    api.modelsCatalog.mockResolvedValue(catalogWithModes)
+    await mount()
+    await act(async () => {
+      await controller.openModelPicker('session-a')
+    })
+    api.selectModel.mockRejectedValue(new Error('Unknown mode.'))
+    await act(async () => {
+      await controller.selectModel('session-a', 'gpt-5.1', 'openai', 'thinking')
+    })
+    await flush()
+
+    expect(controller.state.modelPicker.sessionId).toBe('session-a')
+    expect(controller.state.modelPicker.error).toBe('Unknown mode.')
+    expect(controller.state.modelPicker.selecting).toBe(false)
+    expect(controller.state.modelSwitching['session-a']).toBeUndefined()
+
+    api.selectModel.mockResolvedValue('Model switched.')
+    api.modelsCatalog.mockResolvedValue({ ...catalogWithModes, currentMode: 'thinking' })
+    await act(async () => {
+      await controller.selectModel('session-a', 'gpt-5.1', 'openai', 'thinking')
+    })
+    await flush()
+
+    expect(controller.state.modelPicker.sessionId).toBeNull()
+    expect(controller.state.modelCatalogs['session-a']?.currentMode).toBe('thinking')
+  })
+
+  it('leaves another session catalog and switching flag untouched', async () => {
+    api.modelsCatalog.mockResolvedValue(catalogWithModes)
+    await mount()
+    api.modelsCatalog.mockResolvedValue(catalogB)
+    api.activateSession.mockResolvedValue(snapshotOf(sessionB))
+    await act(async () => {
+      await controller.activateSession('session-b')
+    })
+    await flush()
+
+    const replyB = deferred<string>()
+    api.selectModel.mockReturnValueOnce(replyB.promise)
+    let switchingB: Promise<void> = Promise.resolve()
+    await act(async () => {
+      switchingB = controller.selectModel(
+        'session-b',
+        'claude-sonnet',
+        'anthropic',
+        'thinking',
+      )
+      await Promise.resolve()
+    })
+    await flush()
+    expect(controller.state.modelSwitching['session-b']).toBe(true)
+
+    const switchedA: ModelCatalog = { ...catalogWithModes, currentMode: 'thinking' }
+    api.modelsCatalog.mockResolvedValue(switchedA)
+    api.selectModel.mockResolvedValue('')
+    await act(async () => {
+      await controller.selectModel('session-a', 'gpt-5.1', 'openai', 'thinking')
+    })
+    await flush()
+
+    expect(controller.state.modelSwitching['session-a']).toBeUndefined()
+    expect(controller.state.modelSwitching['session-b']).toBe(true)
+    expect(controller.state.modelCatalogs['session-a']).toEqual(switchedA)
+    expect(controller.state.modelCatalogs['session-b']).toEqual(catalogB)
+
+    api.modelsCatalog.mockResolvedValue(catalogB)
+    await act(async () => {
+      replyB.resolve('')
+      await switchingB
+    })
+    await flush()
+
+    expect(controller.state.modelSwitching['session-b']).toBeUndefined()
+    expect(controller.state.modelCatalogs['session-a']).toEqual(switchedA)
+    expect(controller.state.modelCatalogs['session-b']).toEqual(catalogB)
   })
 })
 

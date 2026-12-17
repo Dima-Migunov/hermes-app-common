@@ -59,6 +59,7 @@ export interface ChatState<
   modelCatalogs: Record<string, ModelCatalog>
   modelCatalogUnsupported: Record<string, boolean>
   modelPicker: ModelPickerState
+  modelSwitching: Record<string, boolean>
   error: { code: ErrorCode; message: string } | null
   notices: NoticeEntry[]
   /** Unsent draft and queued prompts of workspaces that are not mounted. */
@@ -109,6 +110,7 @@ export function createInitialChatState<
     modelCatalogs: {},
     modelCatalogUnsupported: {},
     modelPicker: CLOSED_MODEL_PICKER,
+    modelSwitching: {},
     error: null,
     notices: [],
     composerPresence: {},
@@ -188,6 +190,7 @@ export type ChatAction<
   | { type: 'model/picker-error'; sessionId: string; message: string }
   | { type: 'model/picker-close' }
   | { type: 'model/selecting'; selecting: boolean }
+  | { type: 'model/switching'; sessionId: string; switching: boolean }
   | { type: 'model/selected'; sessionId: string; catalog: ModelCatalog }
   | {
       type: 'prompt/done'
@@ -273,6 +276,7 @@ export function chatReducer<
         modelCatalogs: {},
         modelCatalogUnsupported: {},
         modelPicker: CLOSED_MODEL_PICKER,
+        modelSwitching: {},
       }
 
     case 'sessions/set':
@@ -357,6 +361,10 @@ export function chatReducer<
       for (const [id, unsupported] of Object.entries(state.modelCatalogUnsupported)) {
         if (remaining.has(id)) modelCatalogUnsupported[id] = unsupported
       }
+      const modelSwitching: Record<string, boolean> = {}
+      for (const [id, switching] of Object.entries(state.modelSwitching)) {
+        if (remaining.has(id)) modelSwitching[id] = switching
+      }
       const pickerRemoved =
         state.modelPicker.sessionId !== null && !remaining.has(state.modelPicker.sessionId)
       return {
@@ -370,6 +378,7 @@ export function chatReducer<
         composerPresence,
         modelCatalogs,
         modelCatalogUnsupported,
+        modelSwitching,
         modelPicker: pickerRemoved ? CLOSED_MODEL_PICKER : state.modelPicker,
         error: null,
       }
@@ -669,6 +678,19 @@ export function chatReducer<
         },
       }
 
+    case 'model/switching':
+      if (action.switching) {
+        return {
+          ...state,
+          modelSwitching: { ...state.modelSwitching, [action.sessionId]: true },
+        }
+      }
+      if (state.modelSwitching[action.sessionId] === undefined) return state
+      return {
+        ...state,
+        modelSwitching: omitKey(state.modelSwitching, action.sessionId),
+      }
+
     case 'model/selected':
       return {
         ...state,
@@ -676,7 +698,11 @@ export function chatReducer<
           ...state.modelCatalogs,
           [action.sessionId]: action.catalog,
         },
-        modelPicker: CLOSED_MODEL_PICKER,
+        modelSwitching: omitKey(state.modelSwitching, action.sessionId),
+        modelPicker:
+          state.modelPicker.sessionId === action.sessionId
+            ? CLOSED_MODEL_PICKER
+            : state.modelPicker,
       }
 
     case 'prompt/done': {

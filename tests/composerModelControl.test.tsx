@@ -29,6 +29,13 @@ function buttonMarkup(html: string): string {
   return html.slice(buttonStart, buttonEnd)
 }
 
+function reasoningButtonMarkup(html: string): string {
+  const start = html.indexOf('composer-reasoning-button')
+  const buttonStart = html.lastIndexOf('<button', start)
+  const buttonEnd = html.indexOf('</button>', start)
+  return html.slice(buttonStart, buttonEnd)
+}
+
 let root: Root | null = null
 let container: HTMLDivElement | null = null
 
@@ -106,6 +113,93 @@ describe('Composer model control', () => {
   it('is disabled while generating, disconnected, or without a session', () => {
     expect(buttonMarkup(render({ modelDisabled: true }))).toContain('disabled')
     expect(buttonMarkup(render({ disabled: true }))).toContain('disabled')
+  })
+
+  it('renders a reasoning selector beside the model control and moves the mode label there', () => {
+    const html = render({
+      model: 'gpt-5.1',
+      modelProvider: 'openai',
+      modelMode: 'thinking',
+      modelModes: ['instant', 'thinking'],
+      onSelectModelMode: () => undefined,
+    })
+
+    expect(html).toContain('composer-reasoning-button')
+    expect(html.indexOf('composer-reasoning-button')).toBeGreaterThan(
+      html.indexOf('composer-model-button'),
+    )
+    expect(html).toContain('Select reasoning mode, current thinking')
+    expect(html).toContain('Reasoning mode · thinking')
+    expect(buttonMarkup(html)).not.toContain('composer-model-mode')
+    expect(buttonMarkup(html)).not.toContain('thinking')
+    expect(buttonMarkup(html)).toContain('Select model, current gpt-5.1 from openai')
+  })
+
+  it('shows a neutral Reasoning label when a multi-mode model has no current mode', () => {
+    const html = render({
+      model: 'gpt-5.1',
+      modelProvider: 'openai',
+      modelModes: ['instant', 'thinking'],
+      onSelectModelMode: () => undefined,
+    })
+
+    expect(html).toContain('composer-reasoning-button')
+    expect(html).toContain('Select reasoning mode, current Reasoning')
+    expect(html).toContain('Reasoning mode · Reasoning')
+  })
+
+  it('keeps the static mode label without a selector for single-mode or modeless models', () => {
+    const single = render({
+      model: 'gpt-5.1',
+      modelProvider: 'openai',
+      modelMode: 'thinking',
+      modelModes: ['thinking'],
+      onSelectModelMode: () => undefined,
+    })
+    expect(single).not.toContain('composer-reasoning-button')
+    expect(buttonMarkup(single)).toContain('composer-model-mode')
+    expect(single).toContain('Select model, current gpt-5.1 (thinking) from openai')
+
+    const modeless = render({
+      model: 'gpt-5.1',
+      modelProvider: 'openai',
+      modelMode: 'thinking',
+    })
+    expect(modeless).not.toContain('composer-reasoning-button')
+    expect(buttonMarkup(modeless)).toContain('composer-model-mode')
+    expect(modeless).toContain('Select model, current gpt-5.1 (thinking) from openai')
+  })
+
+  it('hides the reasoning selector when no selection callback is provided', () => {
+    const html = render({
+      model: 'gpt-5.1',
+      modelProvider: 'openai',
+      modelMode: 'thinking',
+      modelModes: ['instant', 'thinking'],
+    })
+
+    expect(html).not.toContain('composer-reasoning-button')
+    expect(buttonMarkup(html)).toContain('composer-model-mode')
+  })
+
+  it('disables the reasoning selector while model controls are disabled or switching', () => {
+    const extra = {
+      model: 'gpt-5.1',
+      modelProvider: 'openai',
+      modelMode: 'thinking',
+      modelModes: ['instant', 'thinking'],
+      onSelectModelMode: () => undefined,
+    }
+    expect(reasoningButtonMarkup(render({ ...extra, modelDisabled: true }))).toContain(
+      'disabled',
+    )
+    expect(reasoningButtonMarkup(render({ ...extra, disabled: true }))).toContain(
+      'disabled',
+    )
+    expect(reasoningButtonMarkup(render({ ...extra, modelSwitching: true }))).toContain(
+      'disabled',
+    )
+    expect(reasoningButtonMarkup(render(extra))).not.toContain('disabled')
   })
 
   it('opens the picker from the control', async () => {
