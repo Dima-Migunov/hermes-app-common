@@ -21,14 +21,31 @@ which client imported it.
 - `src/transcriptGeometry.ts` — rail and tooltip geometry.
 - `src/theme.ts`, `src/useMediaQuery.ts`, `src/useSidebarState.ts` — theme
   preference state and the media/sidebar hooks.
-- `src/generativeRegistry.ts` — the schema side of the generative-UI registry.
-- `src/components/` — `SessionList`, `CommandPalette`, `ModelPicker`,
-  `ComposerMetadata`, `UserMessageRail`, `PromptQueue`, `AppearancePanel`,
-  `CopyButton`, and the `ui/` primitives.
+- `src/generativeRegistry.ts`, `src/generativeUiAvailability.ts` — the schema
+  side of the generative-UI registry and the availability context shared with
+  the apps' generative-UI runtimes.
+- `src/chatReducer.ts`, `src/threadMessages.ts`, `src/threadMessageContent.ts`,
+  `src/toolCalls.ts`, `src/workCounters.ts` — the generic chat state machine
+  (`ChatState`, `ChatAction`, `chatReducer`, `createInitialChatState`),
+  stored-thread mapping, assistant content builder, tool-call formatting, and
+  test-only work counters.
+- `src/fileDownloads.ts`, `src/previewCache.ts`, `src/composerAttachments.ts` —
+  download helpers and stable empties, bounded preview caches, and composer
+  attachment reading helpers.
+- `src/markdown.tsx` — the single sanitized Markdown pipeline and `Markdown`
+  component.
+- `src/chatControllerPort.ts`, `src/sessionBookkeeping.ts`,
+  `src/useChatController.ts`, `src/useSessionLifecycle.ts`,
+  `src/useModelCatalog.ts`, `src/useNotices.ts`, `src/useDownloads.ts` — the
+  transport-neutral chat controller hook and its injected-port hooks.
+- `src/components/` — `MessageItem`, `MessageAttachments`, `ServedFiles`,
+  `ToolProgressLine`, `Composer`, `SessionList`, `CommandPalette`,
+  `ModelPicker`, `ComposerMetadata`, `UserMessageRail`, `PromptQueue`,
+  `AppearancePanel`, `CopyButton`, and the `ui/` primitives.
 
-Everything else stays in the apps: `chatReducer`, `threadMessages`, `toolCalls`,
-`useChatController`, `App`, `MessageItem`, `Composer`, `Transcript`, the
-file-serving UI, `styles.css`, and every transport type.
+Everything else stays in the apps: `App`, `Transcript`, `SessionWorkspace`,
+`bridge`, `chatModelAdapter`, `generativeUi.tsx`, `styles.css`, the
+workspace-retention and scroll/rail hooks, and every transport type.
 
 ## Local commands
 
