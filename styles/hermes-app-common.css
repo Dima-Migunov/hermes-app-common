@@ -2194,6 +2194,56 @@ select:focus-visible {
   object-fit: contain;
   border-radius: 6px;
 }
+.served-file-preview-trigger {
+  display: block;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.served-file-preview-trigger .served-file-preview {
+  border-radius: 5px;
+}
+.served-file-preview-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.served-preview-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(960px, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  overflow: hidden;
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popover);
+}
+.served-preview-title {
+  max-width: 100%;
+  padding-right: 32px;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.served-preview-image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: calc(100vh - 8rem);
+  margin: 0 auto;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}
 .composer-field {
   position: relative;
   background: var(--control-bg);

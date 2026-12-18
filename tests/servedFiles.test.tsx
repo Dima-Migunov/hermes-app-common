@@ -134,7 +134,7 @@ afterEach(async () => {
 async function mountDom(
   fileRef: StoredFileRef,
   downloads: Record<string, DownloadState>,
-  fileActions: FileActions,
+  fileActions?: FileActions,
 ): Promise<HTMLDivElement> {
   const container = document.createElement('div')
   document.body.appendChild(container)
@@ -155,6 +155,26 @@ async function mountDom(
     await Promise.resolve()
   })
   return container
+}
+
+async function flush(): Promise<void> {
+  await act(async () => {
+    await Promise.resolve()
+    await Promise.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+}
+
+function previewTrigger(container: ParentNode): HTMLButtonElement {
+  const trigger = container.querySelector<HTMLButtonElement>(
+    'button.served-file-preview-trigger',
+  )
+  expect(trigger).not.toBeNull()
+  return trigger!
+}
+
+function openDialog(): HTMLElement | null {
+  return document.body.querySelector<HTMLElement>('[role="dialog"]')
 }
 
 describe('ServedFiles', () => {
@@ -312,6 +332,7 @@ describe('ServedFiles', () => {
     })
 
     expect(html).not.toContain('served-file-thumbnail')
+    expect(html).not.toContain('served-file-preview-trigger')
     expect(html).not.toContain('<img')
   })
 
@@ -549,6 +570,7 @@ describe('ServedFiles', () => {
     })
 
     expect(html).not.toContain('served-file-preview')
+    expect(html).not.toContain('served-file-preview-trigger')
     expect(html).not.toContain('<img')
     expect(html).not.toContain('>Download<')
     expect(html).not.toContain('>Open<')
@@ -565,6 +587,7 @@ describe('ServedFiles', () => {
       actions: actions(),
     })
     expect(offered).not.toContain('served-file-preview')
+    expect(offered).not.toContain('served-file-preview-trigger')
     expect(offered).toContain('>Download<')
 
     const fileActions = actions()
@@ -595,11 +618,14 @@ describe('ServedFiles', () => {
     expect(fileActions.preview).not.toHaveBeenCalled()
     expect(container.textContent).toContain('Save As')
 
+    expect(container.querySelector('button.served-file-preview-trigger')).toBeNull()
     act(() => {
       thumbnail?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
+    await flush()
     expect(fileActions.open).toHaveBeenCalledWith(previewImage.id)
     expect(fileActions.preview).not.toHaveBeenCalled()
+    expect(openDialog()).toBeNull()
   })
 
   it('focuses and keyboard-activates a completed server preview', async () => {
@@ -622,6 +648,202 @@ describe('ServedFiles', () => {
     })
     expect(fileActions.open).toHaveBeenCalledWith(previewImage.id)
     expect(fileActions.preview).not.toHaveBeenCalled()
+  })
+
+  it('opens an enlarged preview from an offered static preview without file actions', async () => {
+    const fileActions = actions()
+    const container = await mountDom(
+      previewImage,
+      { [previewImage.id]: previewDownload({ status: 'offered' }) },
+      fileActions,
+    )
+    const trigger = previewTrigger(container)
+
+    expect(trigger.tagName).toBe('BUTTON')
+    expect(trigger.getAttribute('aria-label')).toBe('Enlarge preview of preview.png')
+    expect(trigger.querySelector('img.served-file-preview')?.getAttribute('src')).toBe(
+      previewDataUrl,
+    )
+    expect(fileActions.download).not.toHaveBeenCalled()
+
+    act(() => trigger.click())
+    await flush()
+
+    const dialog = openDialog()
+    expect(dialog).not.toBeNull()
+    expect(dialog?.getAttribute('aria-modal')).toBe('true')
+    const labelledBy = dialog?.getAttribute('aria-labelledby')
+    expect(labelledBy).toBeTruthy()
+    expect(document.getElementById(labelledBy ?? '')?.textContent).toBe(
+      'Preview of preview.png',
+    )
+    expect(dialog?.textContent).toContain('preview.png')
+    const enlarged = dialog?.querySelector('img.served-preview-image')
+    expect(enlarged?.getAttribute('src')).toBe(previewDataUrl)
+    for (const action of Object.values(fileActions)) {
+      expect(action).not.toHaveBeenCalled()
+    }
+  })
+
+  it('focuses and activates the enlarged preview trigger from the keyboard', async () => {
+    const fileActions = actions()
+    const container = await mountDom(previewImage, {}, fileActions)
+    const trigger = previewTrigger(container)
+
+    act(() => trigger.focus())
+    expect(document.activeElement).toBe(trigger)
+    expect(trigger.disabled).toBe(false)
+    // A native button maps Enter/Space to a click.
+    act(() => {
+      trigger.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    await flush()
+
+    expect(openDialog()).not.toBeNull()
+    expect(fileActions.download).not.toHaveBeenCalled()
+    expect(fileActions.open).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['offered', ['Download']],
+    ['queued', ['Pause', 'Cancel']],
+    ['downloading', ['Pause', 'Cancel']],
+    ['paused', ['Resume', 'Cancel']],
+    ['interrupted', ['Resume', 'Cancel']],
+    ['failed', ['Resume', 'Cancel']],
+  ] as const)(
+    'keeps %s row actions after opening and closing the enlarged preview',
+    async (status, labels) => {
+      const fileActions = actions()
+      const container = await mountDom(
+        previewImage,
+        { [previewImage.id]: previewDownload({ status, bytes: 512 }) },
+        fileActions,
+      )
+      const trigger = previewTrigger(container)
+      expect(trigger.querySelector('img.served-file-preview')?.getAttribute('src')).toBe(
+        previewDataUrl,
+      )
+
+      act(() => trigger.click())
+      await flush()
+      const dialog = openDialog()
+      expect(dialog).not.toBeNull()
+      const titleId = dialog?.getAttribute('aria-labelledby') ?? ''
+      expect(document.getElementById(titleId)?.textContent).toBe('Preview of preview.png')
+
+      await act(async () => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'Escape',
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+        await Promise.resolve()
+      })
+      await flush()
+
+      expect(openDialog()).toBeNull()
+      const actionLabels = [...container.querySelectorAll('button.served-file-action')].map(
+        (button) => button.textContent,
+      )
+      for (const label of labels) expect(actionLabels).toContain(label)
+      for (const action of Object.values(fileActions)) {
+        expect(action).not.toHaveBeenCalled()
+      }
+    },
+  )
+
+  it('enlarges a static preview on a read-only row without file actions', async () => {
+    for (const downloads of [
+      {},
+      { [previewImage.id]: previewDownload({ status: 'complete' }) },
+    ]) {
+      const container = await mountDom(previewImage, downloads)
+      const trigger = previewTrigger(container)
+      expect(container.querySelectorAll('button')).toHaveLength(1)
+      expect(trigger.getAttribute('aria-label')).toBe('Enlarge preview of preview.png')
+
+      act(() => trigger.click())
+      await flush()
+      expect(openDialog()).not.toBeNull()
+    }
+  })
+
+  it('dismisses the enlarged preview from the close control and restores focus', async () => {
+    const fileActions = actions()
+    const container = await mountDom(previewImage, {}, fileActions)
+    const trigger = previewTrigger(container)
+
+    act(() => trigger.focus())
+    act(() => trigger.click())
+    await flush()
+    const dialog = openDialog()
+    expect(dialog).not.toBeNull()
+    const close = dialog?.querySelector<HTMLButtonElement>('[data-slot="dialog-close"]')
+    expect(close).not.toBeNull()
+
+    act(() => close?.click())
+    await flush()
+
+    expect(openDialog()).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    for (const action of Object.values(fileActions)) {
+      expect(action).not.toHaveBeenCalled()
+    }
+  })
+
+  it('dismisses the enlarged preview on Escape and restores focus', async () => {
+    const fileActions = actions()
+    const container = await mountDom(previewImage, {}, fileActions)
+    const trigger = previewTrigger(container)
+
+    act(() => trigger.focus())
+    act(() => trigger.click())
+    await flush()
+    expect(openDialog()).not.toBeNull()
+
+    await act(async () => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+      await Promise.resolve()
+    })
+    await flush()
+
+    expect(openDialog()).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    for (const action of Object.values(fileActions)) {
+      expect(action).not.toHaveBeenCalled()
+    }
+  })
+
+  it('dismisses the enlarged preview from the backdrop and restores focus', async () => {
+    const fileActions = actions()
+    const container = await mountDom(previewImage, {}, fileActions)
+    const trigger = previewTrigger(container)
+
+    act(() => trigger.focus())
+    act(() => trigger.click())
+    await flush()
+    const overlay = document.body.querySelector<HTMLElement>(
+      '[data-slot="dialog-overlay"]',
+    )
+    expect(overlay).not.toBeNull()
+
+    act(() => overlay?.click())
+    await flush()
+
+    expect(openDialog()).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    for (const action of Object.values(fileActions)) {
+      expect(action).not.toHaveBeenCalled()
+    }
   })
 
   it('renders the caption only when the tool call has one', () => {

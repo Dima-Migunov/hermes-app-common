@@ -10,6 +10,12 @@ import {
 } from '../fileDownloads.js'
 import { downloadPreviewCache } from '../previewCache.js'
 import type { DownloadState, StoredFileRef, ToolCall } from '../protocol.js'
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from './ui/dialog.js'
 
 function serverPreviewUrl(file: StoredFileRef): string | null {
   return isValidFilePreview(file.preview)
@@ -147,7 +153,20 @@ function ServedFileRow<TDownload extends DownloadState>({
       </div>
       {caption ? <p className="served-file-caption">{caption}</p> : null}
       {previewUrl && status !== 'deleted' && !(status === 'complete' && actions) ? (
-        <img className="served-file-preview" src={previewUrl} alt="" />
+        <Dialog>
+          <DialogTrigger
+            className="served-file-preview-trigger"
+            aria-label={`Enlarge preview of ${file.name}`}
+          >
+            <img className="served-file-preview" src={previewUrl} alt="" />
+          </DialogTrigger>
+          <DialogContent className="served-preview-dialog" aria-modal="true">
+            <DialogTitle className="served-preview-title">
+              Preview of {file.name}
+            </DialogTitle>
+            <img className="served-preview-image" src={previewUrl} alt={file.name} />
+          </DialogContent>
+        </Dialog>
       ) : null}
       {showProgress ? (
         <div

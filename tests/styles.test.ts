@@ -687,4 +687,32 @@ describe('served file preview', () => {
     expect(preview).toMatch(/max-height:\s*\d+px/)
     expect(preview).toMatch(/object-fit:\s*contain/)
   })
+
+  it('styles the preview trigger, dialog surface, and enlarged image with theme tokens', () => {
+    const trigger = cssRule('.served-file-preview-trigger')
+    expect(trigger).toMatch(/border:\s*1px solid var\(--border\)/)
+    expect(trigger).toMatch(/background:\s*transparent/)
+    expect(cssRule('.served-file-preview-trigger:focus-visible')).toMatch(
+      /outline:\s*2px solid var\(--accent\)/,
+    )
+
+    const dialog = cssRule('.served-preview-dialog')
+    expect(dialog).toMatch(/background:\s*var\(--panel-raised\)/)
+    expect(dialog).toMatch(/border:\s*1px solid var\(--border\)/)
+    expect(dialog).toMatch(/border-radius:\s*var\(--radius-md\)/)
+    expect(dialog).toMatch(/max-width:\s*calc\(100vw - 2rem\)/)
+    expect(dialog).toMatch(/max-height:\s*calc\(100vh - 2rem\)/)
+    expect(dialog).toMatch(/overflow:\s*hidden/)
+
+    expect(cssRule('.served-preview-title')).toMatch(/color:\s*var\(--text\)/)
+
+    const image = cssRule('.served-preview-image')
+    expect(image).toMatch(/max-width:\s*100%/)
+    expect(image).toMatch(/max-height:\s*calc\(100vh - [\d.]+rem\)/)
+    expect(image).toMatch(/object-fit:\s*contain/)
+
+    for (const rule of [trigger, dialog, image]) {
+      expect(rule).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/)
+    }
+  })
 })
