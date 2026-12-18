@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { formatAttachmentSize } from '../attachments.js'
 import {
+  isValidFilePreview,
   PREVIEW_MAX_BYTES,
   downloadPercent,
   previewMime,
@@ -9,6 +10,12 @@ import {
 } from '../fileDownloads.js'
 import { downloadPreviewCache } from '../previewCache.js'
 import type { DownloadState, StoredFileRef, ToolCall } from '../protocol.js'
+
+function serverPreviewUrl(file: StoredFileRef): string | null {
+  return isValidFilePreview(file.preview)
+    ? `data:image/jpeg;base64,${file.preview}`
+    : null
+}
 
 function downloadStatusLabel(
   file: StoredFileRef,
@@ -44,9 +51,11 @@ function useDownloadThumbnail<TDownload extends DownloadState>(
   fileId: string,
   download: TDownload | undefined,
   actions: FileActions | undefined,
+  skip: boolean,
 ): string | null {
   const mime = download ? previewMime(download.mime) : null
   const previewable =
+    !skip &&
     actions !== undefined &&
     download?.status === 'complete' &&
     mime !== null &&
@@ -110,7 +119,14 @@ function ServedFileRow<TDownload extends DownloadState>({
     status === 'paused' ||
     status === 'interrupted' ||
     status === 'failed'
-  const thumbnail = useDownloadThumbnail(file.id, download, actions)
+  const previewUrl = serverPreviewUrl(file)
+  const thumbnail = useDownloadThumbnail(
+    file.id,
+    download,
+    actions,
+    previewUrl !== null,
+  )
+  const openThumbnail = previewUrl ?? thumbnail
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   useEffect(() => {
@@ -130,6 +146,9 @@ function ServedFileRow<TDownload extends DownloadState>({
         <span className="served-file-size">{formatAttachmentSize(file.size)}</span>
       </div>
       {caption ? <p className="served-file-caption">{caption}</p> : null}
+      {previewUrl && status !== 'deleted' && !(status === 'complete' && actions) ? (
+        <img className="served-file-preview" src={previewUrl} alt="" />
+      ) : null}
       {showProgress ? (
         <div
           className="served-file-progress"
@@ -226,14 +245,18 @@ function ServedFileRow<TDownload extends DownloadState>({
             ) : null}
             {status === 'complete' ? (
               <>
-                {thumbnail ? (
+                {openThumbnail ? (
                   <button
                     type="button"
                     className="served-file-thumbnail"
                     aria-label={`Open ${file.name}`}
                     onClick={() => actions.open(file.id)}
                   >
-                    <img src={thumbnail} alt="" />
+                    <img
+                      className={previewUrl ? 'served-file-preview' : undefined}
+                      src={openThumbnail}
+                      alt=""
+                    />
                   </button>
                 ) : (
                   <button

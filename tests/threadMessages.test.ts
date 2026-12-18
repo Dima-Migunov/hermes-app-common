@@ -62,6 +62,101 @@ describe('toThreadMessages', () => {
     expect(fromThreadMessages(thread)[0]?.files).toEqual(files)
   })
 
+  it('round-trips a valid bounded preview on served file refs', () => {
+    const files = [
+      {
+        id: 'file-1',
+        toolCallId: 'call-1',
+        name: 'photo.png',
+        mime: 'image/png',
+        size: 4096,
+        preview: '/9j/AA==',
+      },
+      {
+        id: 'file-2',
+        name: 'large.jpg',
+        mime: 'image/jpeg',
+        size: 8192,
+        preview: 'A'.repeat(32768),
+      },
+    ]
+    const thread = toThreadMessages([message({ files })])
+
+    expect(thread[0]?.metadata?.custom).toMatchObject({ hermesFiles: files })
+    expect(fromThreadMessages(thread)[0]?.files).toEqual(files)
+  })
+
+  it('drops only invalid stored previews and keeps file order', () => {
+    const valid = '/9j/AA=='
+    const files = [
+      {
+        id: 'file-1',
+        toolCallId: 'call-1',
+        name: 'photo.png',
+        mime: 'image/png',
+        size: 4096,
+        preview: valid,
+      },
+      {
+        id: 'bad-number',
+        name: 'photo.png',
+        mime: 'image/png',
+        size: 4096,
+        preview: 42,
+      },
+      {
+        id: 'bad-text',
+        name: 'photo.png',
+        mime: 'image/png',
+        size: 4096,
+        preview: 'not base64!',
+      },
+      {
+        id: 'bad-empty',
+        name: 'photo.png',
+        mime: 'image/png',
+        size: 4096,
+        preview: '',
+      },
+      {
+        id: 'bad-oversized',
+        name: 'photo.png',
+        mime: 'image/png',
+        size: 4096,
+        preview: 'A'.repeat(32772),
+      },
+      {
+        id: 'file-last',
+        toolCallId: 'call-2',
+        name: 'photo.jpg',
+        mime: 'image/jpeg',
+        size: 2048,
+        preview: valid,
+      },
+    ]
+    const thread = toThreadMessages([
+      message({ files: files as unknown as StoredMessage['files'] }),
+    ])
+
+    const stored = fromThreadMessages(thread)[0]?.files
+
+    expect(stored?.map((entry) => entry.id)).toEqual([
+      'file-1',
+      'bad-number',
+      'bad-text',
+      'bad-empty',
+      'bad-oversized',
+      'file-last',
+    ])
+    expect(stored?.[0]?.preview).toBe(valid)
+    expect(stored?.[5]?.preview).toBe(valid)
+    for (const index of [1, 2, 3, 4]) {
+      expect(stored?.[index]).not.toHaveProperty('preview')
+      expect(stored?.[index]?.name).toBe('photo.png')
+      expect(stored?.[index]?.size).toBe(4096)
+    }
+  })
+
   it('keeps a served file without a tool call id', () => {
     const files = [
       {

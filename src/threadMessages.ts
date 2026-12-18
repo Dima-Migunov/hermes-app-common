@@ -8,6 +8,7 @@ import {
   readAttachmentFields,
 } from './attachments.js'
 import { isRecord } from './errors.js'
+import { isValidFilePreview } from './fileDownloads.js'
 import type {
   AttachmentPayload,
   ErrorCode,
@@ -52,12 +53,14 @@ function storedFiles(value: unknown): StoredFileRef[] {
     if (typeof name !== 'string' || !isSafeAttachmentName(name)) continue
     if (typeof mime !== 'string' || !isValidAttachmentMime(mime)) continue
     if (typeof size !== 'number' || !Number.isSafeInteger(size) || size <= 0) continue
+    const preview = isValidFilePreview(item.preview) ? item.preview : undefined
     files.push({
       id,
       ...(typeof toolCallId === 'string' && toolCallId.length > 0 ? { toolCallId } : {}),
       name,
       mime,
       size,
+      ...(preview !== undefined ? { preview } : {}),
     })
     ids.add(id)
   }

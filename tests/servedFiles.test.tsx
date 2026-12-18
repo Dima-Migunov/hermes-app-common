@@ -80,6 +80,17 @@ const image: StoredFileRef = {
   size: 1024,
 }
 
+const previewB64 = '/9j/AA=='
+const previewDataUrl = `data:image/jpeg;base64,${previewB64}`
+const previewImage: StoredFileRef = {
+  id: 'file-preview',
+  toolCallId: 'call-preview',
+  name: 'preview.png',
+  mime: 'image/png',
+  size: 2048,
+  preview: previewB64,
+}
+
 function imageDownload(overrides: Partial<DownloadState> = {}): DownloadState {
   return download({
     id: image.id,
@@ -89,6 +100,18 @@ function imageDownload(overrides: Partial<DownloadState> = {}): DownloadState {
     size: image.size,
     bytes: image.size,
     status: 'complete',
+    ...overrides,
+  })
+}
+
+function previewDownload(overrides: Partial<DownloadState> = {}): DownloadState {
+  return imageDownload({
+    id: previewImage.id,
+    toolCallId: previewImage.toolCallId,
+    name: previewImage.name,
+    mime: previewImage.mime,
+    size: previewImage.size,
+    bytes: previewImage.size,
     ...overrides,
   })
 }
@@ -468,6 +491,137 @@ describe('ServedFiles', () => {
     })
     expect(container.textContent).not.toContain('Delete this file?')
     expect(fileActions.delete).not.toHaveBeenCalled()
+  })
+
+  it('shows a server preview immediately without starting a download or preview', async () => {
+    const fileActions = actions()
+    const container = await mountDom(previewImage, {}, fileActions)
+
+    const preview = container.querySelector('img.served-file-preview')
+    expect(preview?.getAttribute('src')).toBe(previewDataUrl)
+    expect(preview?.getAttribute('alt')).toBe('')
+    expect(container.querySelector('button.served-file-thumbnail')).toBeNull()
+    expect(container.textContent).toContain('Download')
+    expect(fileActions.download).not.toHaveBeenCalled()
+    expect(fileActions.preview).not.toHaveBeenCalled()
+    expect(fileActions.open).not.toHaveBeenCalled()
+  })
+
+  it('keeps the server preview across non-completed states with their actions', () => {
+    const cases: Array<[DownloadState['status'], string[]]> = [
+      ['offered', ['>Download<']],
+      ['queued', ['>Pause<', '>Cancel<']],
+      ['downloading', ['>Pause<', '>Cancel<', 'progressbar']],
+      ['paused', ['>Resume<', '>Cancel<']],
+      ['interrupted', ['>Resume<', '>Cancel<']],
+      ['failed', ['>Resume<', '>Cancel<']],
+    ]
+
+    for (const [status, expected] of cases) {
+      const html = render({
+        files: [previewImage],
+        toolCalls: [],
+        downloads: {
+          [previewImage.id]: previewDownload({
+            status,
+            bytes: 512,
+            error: status === 'failed' ? 'broken' : undefined,
+          }),
+        },
+        actions: actions(),
+      })
+
+      expect(html, status).toContain('class="served-file-preview"')
+      expect(html, status).toContain(previewDataUrl)
+      expect(html, status).not.toContain('served-file-thumbnail')
+      for (const snippet of expected) {
+        expect(html, `${status}: ${snippet}`).toContain(snippet)
+      }
+    }
+  })
+
+  it('hides a server preview and all download actions when deleted', () => {
+    const html = render({
+      files: [previewImage],
+      toolCalls: [],
+      downloads: { [previewImage.id]: previewDownload({ status: 'deleted' }) },
+      actions: actions(),
+    })
+
+    expect(html).not.toContain('served-file-preview')
+    expect(html).not.toContain('<img')
+    expect(html).not.toContain('>Download<')
+    expect(html).not.toContain('>Open<')
+    expect(html).not.toContain('Save As')
+    expect(html).not.toContain('>Delete<')
+  })
+
+  it('ignores an invalid server preview and keeps the existing card', async () => {
+    const invalid = { ...previewImage, preview: 'not base64!' }
+    const offered = render({
+      files: [invalid],
+      toolCalls: [],
+      downloads: {},
+      actions: actions(),
+    })
+    expect(offered).not.toContain('served-file-preview')
+    expect(offered).toContain('>Download<')
+
+    const fileActions = actions()
+    const container = await mountDom(
+      invalid,
+      { [invalid.id]: previewDownload({ status: 'complete' }) },
+      fileActions,
+    )
+    const rendered = container.querySelector('button.served-file-thumbnail img')
+    expect(rendered?.getAttribute('src')).toBe('data:image/png;base64,AAAA')
+    expect(fileActions.preview).toHaveBeenCalledWith(invalid.id)
+  })
+
+  it('uses a completed server preview as the accessible open control', async () => {
+    const fileActions = actions()
+    const container = await mountDom(
+      previewImage,
+      { [previewImage.id]: previewDownload({ status: 'complete' }) },
+      fileActions,
+    )
+
+    const thumbnail = container.querySelector('button.served-file-thumbnail')
+    expect(thumbnail?.getAttribute('aria-label')).toBe('Open preview.png')
+    const rendered = thumbnail?.querySelector('img.served-file-preview')
+    expect(rendered?.getAttribute('src')).toBe(previewDataUrl)
+    expect(rendered?.getAttribute('alt')).toBe('')
+    expect(container.querySelectorAll('img.served-file-preview')).toHaveLength(1)
+    expect(fileActions.preview).not.toHaveBeenCalled()
+    expect(container.textContent).toContain('Save As')
+
+    act(() => {
+      thumbnail?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(fileActions.open).toHaveBeenCalledWith(previewImage.id)
+    expect(fileActions.preview).not.toHaveBeenCalled()
+  })
+
+  it('focuses and keyboard-activates a completed server preview', async () => {
+    const fileActions = actions()
+    const container = await mountDom(
+      previewImage,
+      { [previewImage.id]: previewDownload({ status: 'complete' }) },
+      fileActions,
+    )
+    const thumbnail = container.querySelector(
+      'button.served-file-thumbnail',
+    ) as HTMLButtonElement
+
+    act(() => thumbnail.focus())
+    expect(document.activeElement).toBe(thumbnail)
+    expect(thumbnail.disabled).toBe(false)
+    // A native button maps Enter/Space to a click.
+    act(() => {
+      thumbnail.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(fileActions.open).toHaveBeenCalledWith(previewImage.id)
+    expect(fileActions.preview).not.toHaveBeenCalled()
   })
 
   it('renders the caption only when the tool call has one', () => {

@@ -926,6 +926,7 @@ describe('chatReducer session previews', () => {
       name: 'backup.tar',
       mime: 'application/x-tar',
       size: 4096,
+      preview: '/9j/AA==',
     }
     for (let index = 0; index < 2; index += 1) {
       state = chatReducer(state, {
@@ -973,6 +974,7 @@ describe('chatReducer session previews', () => {
         name: 'backup.tar',
         mime: 'application/x-tar',
         size: 4096,
+        preview: '/9j/AA==',
       },
       '2026-01-01T00:00:05.000Z',
     )
@@ -984,6 +986,7 @@ describe('chatReducer session previews', () => {
         name: 'backup.tar',
         mime: 'application/x-tar',
         size: 4096,
+        preview: '/9j/AA==',
       },
     ])
   })

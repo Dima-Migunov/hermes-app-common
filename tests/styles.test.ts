@@ -679,3 +679,12 @@ describe('collapsible connection panel', () => {
     expect(compactBlock()).toMatch(/\.app--compact \.panel-toggle\s*,/)
   })
 })
+
+describe('served file preview', () => {
+  it('bounds a server preview image to the card without overflow', () => {
+    const preview = cssRule('.served-file-preview')
+    expect(preview).toMatch(/max-width:\s*100%/)
+    expect(preview).toMatch(/max-height:\s*\d+px/)
+    expect(preview).toMatch(/object-fit:\s*contain/)
+  })
+})

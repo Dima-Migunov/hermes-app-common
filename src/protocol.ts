@@ -168,6 +168,8 @@ export interface StoredFileRef {
   name: string
   mime: string
   size: number
+  /** Optional bounded standard-base64 JPEG offered by the channel server. */
+  preview?: string
 }
 
 export type DownloadStatus =
@@ -258,6 +260,7 @@ export type ServerFrame =
       mime: string
       size: number
       ticket: string
+      preview?: string
     }
   | { type: 'done'; metadata?: ResponseMetadata }
   | { type: 'error'; message: string }
@@ -305,6 +308,7 @@ export type PromptEvent =
       name: string
       mime: string
       size: number
+      preview?: string
     }
   | { requestId: string; type: 'done'; sessionId: string; metadata?: ResponseMetadata }
   | { requestId: string; type: 'cancelled'; sessionId: string }
