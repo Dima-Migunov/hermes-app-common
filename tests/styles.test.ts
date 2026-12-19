@@ -730,8 +730,12 @@ describe('served file preview', () => {
     const expandedImage = cssRule(
       '.served-preview-dialog--expanded .served-preview-image',
     )
-    expect(expandedImage).toMatch(/max-height:\s*calc\(100vh - 6rem\)/)
-    expect(expandedImage).toMatch(/margin:\s*auto/)
+    expect(expandedImage).toMatch(/flex:\s*1 1 0/)
+    expect(expandedImage).toMatch(/width:\s*100%/)
+    expect(expandedImage).toMatch(/min-height:\s*0/)
+    expect(expandedImage).toMatch(/max-height:\s*none/)
+    expect(expandedImage).toMatch(/object-fit:\s*contain/)
+    expect(expandedImage).not.toMatch(/max-height:\s*calc\(/)
 
     for (const rule of [
       trigger,
