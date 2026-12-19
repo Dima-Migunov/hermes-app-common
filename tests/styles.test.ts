@@ -705,13 +705,42 @@ describe('served file preview', () => {
     expect(dialog).toMatch(/overflow:\s*hidden/)
 
     expect(cssRule('.served-preview-title')).toMatch(/color:\s*var\(--text\)/)
+    expect(cssRule('.served-preview-title')).toMatch(/padding-right:\s*64px/)
+
+    const expand = cssRule('.served-preview-expand')
+    expect(expand).toMatch(/position:\s*absolute/)
+    expect(expand).toMatch(/width:\s*28px/)
+    expect(expand).toMatch(/height:\s*28px/)
+    expect(expand).toMatch(/color:\s*var\(--text-muted\)/)
+    expect(cssRule('.served-preview-expand:focus-visible')).toMatch(
+      /outline:\s*2px solid var\(--accent\)/,
+    )
 
     const image = cssRule('.served-preview-image')
     expect(image).toMatch(/max-width:\s*100%/)
     expect(image).toMatch(/max-height:\s*calc\(100vh - [\d.]+rem\)/)
     expect(image).toMatch(/object-fit:\s*contain/)
 
-    for (const rule of [trigger, dialog, image]) {
+    const expandedDialog = cssRule('.served-preview-dialog--expanded')
+    expect(expandedDialog).toMatch(/width:\s*calc\(100vw - 1rem\)/)
+    expect(expandedDialog).toMatch(/max-width:\s*calc\(100vw - 1rem\)/)
+    expect(expandedDialog).toMatch(/height:\s*calc\(100vh - 1rem\)/)
+    expect(expandedDialog).toMatch(/max-height:\s*calc\(100vh - 1rem\)/)
+
+    const expandedImage = cssRule(
+      '.served-preview-dialog--expanded .served-preview-image',
+    )
+    expect(expandedImage).toMatch(/max-height:\s*calc\(100vh - 6rem\)/)
+    expect(expandedImage).toMatch(/margin:\s*auto/)
+
+    for (const rule of [
+      trigger,
+      dialog,
+      expand,
+      image,
+      expandedDialog,
+      expandedImage,
+    ]) {
       expect(rule).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/)
     }
   })

@@ -685,6 +685,112 @@ describe('ServedFiles', () => {
     }
   })
 
+  it('expands and restores the enlarged preview without closing or invoking file actions', async () => {
+    const fileActions = actions()
+    const container = await mountDom(
+      previewImage,
+      { [previewImage.id]: previewDownload({ status: 'offered' }) },
+      fileActions,
+    )
+    const trigger = previewTrigger(container)
+    act(() => trigger.click())
+    await flush()
+
+    let dialog = openDialog()
+    expect(dialog?.classList.contains('served-preview-dialog--expanded')).toBe(false)
+    let expand = dialog?.querySelector<HTMLButtonElement>('button.served-preview-expand')
+    expect(expand?.getAttribute('aria-label')).toBe('Expand preview of preview.png')
+
+    act(() => expand?.click())
+    await flush()
+
+    dialog = openDialog()
+    expect(dialog).not.toBeNull()
+    expect(dialog?.classList.contains('served-preview-dialog--expanded')).toBe(true)
+    expand = dialog?.querySelector<HTMLButtonElement>('button.served-preview-expand')
+    expect(expand?.getAttribute('aria-label')).toBe('Restore preview of preview.png')
+    expect(dialog?.querySelector('img.served-preview-image')?.getAttribute('src')).toBe(
+      previewDataUrl,
+    )
+
+    act(() => expand?.click())
+    await flush()
+
+    dialog = openDialog()
+    expect(dialog).not.toBeNull()
+    expect(dialog?.classList.contains('served-preview-dialog--expanded')).toBe(false)
+    expect(
+      dialog?.querySelector('button.served-preview-expand')?.getAttribute('aria-label'),
+    ).toBe('Expand preview of preview.png')
+    for (const action of Object.values(fileActions)) {
+      expect(action).not.toHaveBeenCalled()
+    }
+  })
+
+  it.each(['close', 'escape', 'backdrop'] as const)(
+    'resets the expanded preview size when the dialog closes via %s and reopens',
+    async (dismiss) => {
+      const container = await mountDom(
+        previewImage,
+        { [previewImage.id]: previewDownload({ status: 'offered' }) },
+      )
+      const trigger = previewTrigger(container)
+      act(() => trigger.click())
+      await flush()
+      act(() =>
+        openDialog()
+          ?.querySelector<HTMLButtonElement>('button.served-preview-expand')
+          ?.click(),
+      )
+      await flush()
+      expect(openDialog()?.classList.contains('served-preview-dialog--expanded')).toBe(
+        true,
+      )
+
+      if (dismiss === 'close') {
+        act(() =>
+          openDialog()
+            ?.querySelector<HTMLButtonElement>('[data-slot="dialog-close"]')
+            ?.click(),
+        )
+        await flush()
+      } else if (dismiss === 'backdrop') {
+        act(() =>
+          document.body
+            .querySelector<HTMLElement>('[data-slot="dialog-overlay"]')
+            ?.click(),
+        )
+        await flush()
+      } else {
+        await act(async () => {
+          document.activeElement?.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key: 'Escape',
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+          await Promise.resolve()
+        })
+        await flush()
+      }
+      expect(openDialog()).toBeNull()
+
+      act(() => trigger.click())
+      await flush()
+      const reopened = openDialog()
+      expect(reopened).not.toBeNull()
+      expect(reopened?.classList.contains('served-preview-dialog--expanded')).toBe(
+        false,
+      )
+      expect(
+        reopened
+          ?.querySelector('button.served-preview-expand')
+          ?.getAttribute('aria-label'),
+      ).toBe('Expand preview of preview.png')
+    },
+  )
+
   it('focuses and activates the enlarged preview trigger from the keyboard', async () => {
     const fileActions = actions()
     const container = await mountDom(previewImage, {}, fileActions)

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { Maximize2Icon, Minimize2Icon } from 'lucide-react'
 import { formatAttachmentSize } from '../attachments.js'
 import {
   isValidFilePreview,
@@ -134,6 +135,7 @@ function ServedFileRow<TDownload extends DownloadState>({
   )
   const openThumbnail = previewUrl ?? thumbnail
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [previewExpanded, setPreviewExpanded] = useState(false)
 
   useEffect(() => {
     if (status !== 'complete') setConfirmingDelete(false)
@@ -153,17 +155,40 @@ function ServedFileRow<TDownload extends DownloadState>({
       </div>
       {caption ? <p className="served-file-caption">{caption}</p> : null}
       {previewUrl && status !== 'deleted' && !(status === 'complete' && actions) ? (
-        <Dialog>
+        <Dialog
+          onOpenChange={(open) => {
+            if (!open) setPreviewExpanded(false)
+          }}
+        >
           <DialogTrigger
             className="served-file-preview-trigger"
             aria-label={`Enlarge preview of ${file.name}`}
           >
             <img className="served-file-preview" src={previewUrl} alt="" />
           </DialogTrigger>
-          <DialogContent className="served-preview-dialog" aria-modal="true">
+          <DialogContent
+            className={`served-preview-dialog${previewExpanded ? ' served-preview-dialog--expanded' : ''}`}
+            aria-modal="true"
+          >
             <DialogTitle className="served-preview-title">
               Preview of {file.name}
             </DialogTitle>
+            <button
+              type="button"
+              className="served-preview-expand"
+              aria-label={
+                previewExpanded
+                  ? `Restore preview of ${file.name}`
+                  : `Expand preview of ${file.name}`
+              }
+              onClick={() => setPreviewExpanded((current) => !current)}
+            >
+              {previewExpanded ? (
+                <Minimize2Icon size={16} aria-hidden="true" />
+              ) : (
+                <Maximize2Icon size={16} aria-hidden="true" />
+              )}
+            </button>
             <img className="served-preview-image" src={previewUrl} alt={file.name} />
           </DialogContent>
         </Dialog>
